@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "22905446029",
+    "project_id": "earn-bd-faafc",
+    "storage_bucket": "earn-bd-faafc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:22905446029:android:e7a75b708cb65ba54e4cc4",
+        "android_client_info": {
+          "package_name": "com.example.earn_bd"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4HirVBN80FlFjx8t8oMG2LY8wzFthdqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
