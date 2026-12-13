@@ -49,4 +49,3 @@ jobs:
         with:
           name: Earn-BD-APK
           path: buildapp/build/app/outputs/flutter-apk/app-release.apk
-￼Enter
