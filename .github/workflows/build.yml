@@ -1,51 +1,65 @@
 
-name: Build Earn BD APK
+name: Build Android APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'Earn_BD_Hybrid_Flutter_Source.zip'
+      - 'Earn_BD_Firebase_Auth_Source.zip'
+      - 'google-services.json'
       - '.github/workflows/build.yml'
-
-permissions:
-  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Extract Earn BD source
+      - name: Prepare Flutter project
         run: |
-          mkdir source
-          unzip -q Earn_BD_Hybrid_Flutter_Source.zip -d source
-          test -f source/pubspec.yaml
-          test -f source/lib/main.dart
-
-      - name: Create Android project
-        run: |
+          unzip -o Earn_BD_Firebase_Auth_Source.zip -d source
           flutter create --platforms=android --project-name earn_bd buildapp
           cp source/pubspec.yaml buildapp/pubspec.yaml
           rm -rf buildapp/lib
           cp -r source/lib buildapp/lib
+          mkdir -p buildapp/android/app
+          cp google-services.json buildapp/android/app/google-services.json
 
-      - name: Build APK
+      - name: Configure Google Services plugin
+        working-directory: buildapp
         run: |
-          cd buildapp
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/settings.gradle')
+          s = p.read_text()
+          if 'com.google.gms.google-services' not in s:
+              marker = 'plugins {'
+              start = s.index(marker) + len(marker)
+              end = s.index('}', start)
+              s = s[:end] + "\n    id 'com.google.gms.google-services' version '4.4.2' apply false\n" + s[end:]
+          p.write_text(s)
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          if 'com.google.gms.google-services' not in s:
+              s = s.replace('plugins {', "plugins {\n    id 'com.google.gms.google-services'")
+          p.write_text(s)
+          PY
+
+      - name: Build release APK
+        working-directory: buildapp
+        run: |
           flutter pub get
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Earn-BD-APK
+          name: Earn-BD-Firebase-APK
           path: buildapp/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
