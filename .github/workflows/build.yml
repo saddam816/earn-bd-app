@@ -1,5 +1,5 @@
-
-name: Build Android APK
+here
+name: Build Earn BD Android APK
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,38 +21,98 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Prepare Flutter project
         run: |
+          set -e
+
+          test -f Earn_BD_Firebase_Auth_Source.zip
+          test -f google-services.json
+
+          mkdir -p source
+
           unzip -o Earn_BD_Firebase_Auth_Source.zip -d source
+
+          test -f source/pubspec.yaml
+
           flutter create --platforms=android --project-name earn_bd buildapp
+
           cp source/pubspec.yaml buildapp/pubspec.yaml
+
           rm -rf buildapp/lib
           cp -r source/lib buildapp/lib
+
+          if [ -d source/assets ]; then
+            cp -r source/assets buildapp/
+          fi
+
+          if [ -f source/analysis_options.yaml ]; then
+            cp source/analysis_options.yaml buildapp/
+          fi
+
           mkdir -p buildapp/android/app
+
           cp google-services.json buildapp/android/app/google-services.json
 
-      - name: Configure Google Services plugin
+      - name: Configure Firebase
         working-directory: buildapp
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('android/settings.gradle')
-          s = p.read_text()
-          if 'com.google.gms.google-services' not in s:
-              marker = 'plugins {'
-              start = s.index(marker) + len(marker)
-              end = s.index('}', start)
-              s = s[:end] + "\n    id 'com.google.gms.google-services' version '4.4.2' apply false\n" + s[end:]
-          p.write_text(s)
-          p = Path('android/app/build.gradle')
-          s = p.read_text()
-          if 'com.google.gms.google-services' not in s:
-              s = s.replace('plugins {', "plugins {\n    id 'com.google.gms.google-services'")
-          p.write_text(s)
+
+          settings = next(
+              (p for p in [
+                  Path("android/settings.gradle"),
+                  Path("android/settings.gradle.kts")
+              ] if p.exists()), None
+          )
+
+          if settings is None:
+              raise FileNotFoundError("Android settings file missing")
+
+          s = settings.read_text()
+
+          if "com.google.gms.google-services" not in s:
+              if settings.suffix == ".kts":
+                  addition = '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
+              else:
+                  addition = '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
+
+              if "plugins {" not in s:
+                  raise RuntimeError("Settings plugins block missing")
+
+              s = s.replace("plugins {", "plugins {\n" + addition, 1)
+              settings.write_text(s)
+
+          app = next(
+              (p for p in [
+                  Path("android/app/build.gradle"),
+                  Path("android/app/build.gradle.kts")
+              ] if p.exists()), None
+          )
+
+          if app is None:
+              raise FileNotFoundError("App Gradle file missing")
+
+          s = app.read_text()
+
+          if "com.google.gms.google-services" not in s:
+              if app.suffix == ".kts":
+                  addition = '    id("com.google.gms.google-services")\n'
+              else:
+                  addition = '    id "com.google.gms.google-services"\n'
+
+              if "plugins {" not in s:
+                  raise RuntimeError("App plugins block missing")
+
+              s = s.replace("plugins {", "plugins {\n" + addition, 1)
+              app.write_text(s)
+
+          print("Firebase plugin configured successfully")
           PY
 
-      - name: Build release APK
+      - name: Build Release APK
         working-directory: buildapp
         run: |
           flutter pub get
@@ -60,6 +121,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Earn-BD-Firebase-APK
+          name: Earn-BD-Android-APK
           path: buildapp/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
